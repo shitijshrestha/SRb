@@ -506,4 +506,304 @@ async def extract_frame_with_scene_detection(video_path, output_path, width, qua
             cmd = [
                 'ffmpeg',
                 '-i', video_path,
-                '-vf', f'select=eq(pict_type\\,I),sc
+                '-vf', f'select=eq(pict_type\\,I),scale={width}{height_param}',
+                '-frames:v', '1',
+                '-q:v', str(min(31, max(1, int(31 - (quality * 0.3))))),
+                '-y',
+                output_path
+            ]
+            
+            process = await asyncio.create_subprocess_exec(
+                *cmd,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
+            )
+            
+            stdout, stderr = await process.communicate()
+            
+            if process.returncode == 0 and os.path.exists(output_path) and os.path.getsize(output_path) > 1024:
+                return output_path
+                
+            logger.warning(f"Failed to extract frame with scene detection: {stderr.decode()}")
+            return None
+            
+        finally:
+            # Clean up temp directory
+            shutil.rmtree(temp_dir, ignore_errors=True)
+            
+    except Exception as e:
+        logger.error(f"Error in extract_frame_with_scene_detection: {e}")
+        return None
+
+async def extract_multiple_frames_and_select_best(video_path, output_path, metadata, width, quality):
+    """Extract multiple frames and select the best one based on image complexity"""
+    try:
+        temp_dir = tempfile.mkdtemp()
+        try:
+            duration = metadata.get('duration', 10)
+            if duration <= 0:
+                duration = 10
+                
+            # Extract frames from different positions (10%, 25%, 50%, 75% of video)
+            positions = [
+                max(1, duration * 0.1),
+                max(1, duration * 0.25),
+                max(1, duration * 0.5),
+                max(1, duration * 0.75)
+            ]
+            
+            frame_files = []
+            height_param = ""
+            if metadata.get('width') and metadata.get('height') and metadata.get('width') > 0:
+                height = int(width * metadata.get('height') / metadata.get('width'))
+                height_param = f":{height}"
+            
+            # Extract frames at different positions
+            for i, pos in enumerate(positions):
+                temp_file = os.path.join(temp_dir, f"frame_{i}.jpg")
+                
+                cmd = [
+                    'ffmpeg',
+                    '-ss', str(pos),
+                    '-i', video_path,
+                    '-vframes', '1',
+                    '-vf', f'scale={width}{height_param}',
+                    '-q:v', str(min(31, max(1, int(31 - (quality * 0.3))))),
+                    '-y',
+                    temp_file
+                ]
+                
+                process = await asyncio.create_subprocess_exec(
+                    *cmd,
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE
+                )
+                
+                await process.communicate()
+                
+                if os.path.exists(temp_file) and os.path.getsize(temp_file) > 1024:
+                    frame_files.append((temp_file, os.path.getsize(temp_file)))
+            
+            if not frame_files:
+                logger.warning("No valid frames could be extracted")
+                return None
+                
+            # Select the best frame (for simplicity, use the largest file size as a proxy for complexity)
+            # More complex images typically compress less efficiently, resulting in larger file sizes
+            best_frame = max(frame_files, key=lambda x: x[1])[0]
+            
+            # Copy the best frame to the output path
+            shutil.copy2(best_frame, output_path)
+            
+            return output_path if os.path.exists(output_path) else None
+            
+        finally:
+            # Clean up temp directory
+            shutil.rmtree(temp_dir, ignore_errors=True)
+            
+    except Exception as e:
+        logger.error(f"Error in extract_multiple_frames_and_select_best: {e}")
+        return None
+
+async def get_keyframes_timestamps(video_path):
+    """Get timestamps of keyframes in the video"""
+    try:
+        cmd = [
+            'ffprobe',
+            '-v', 'error',
+            '-select_streams', 'v:0',
+            '-show_entries', 'packet=pts_time,flags',
+            '-of', 'json',
+            video_path
+        ]
+        
+        process = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE
+        )
+        
+        stdout, stderr = await process.communicate()
+        if process.returncode != 0:
+            logger.error(f"ffprobe error when getting keyframes: {stderr.decode()}")
+            return []
+        
+        data = json.loads(stdout.decode())
+        keyframes = []
+        
+        for packet in data.get('packets', []):
+            # Check if this packet contains a keyframe
+            if 'K' in packet.get('flags', ''):
+                if 'pts_time' in packet and packet['pts_time'] != 'N/A':
+                    keyframes.append(float(packet['pts_time']))
+        
+        return keyframes
+    except Exception as e:
+        logger.error(f"Error getting keyframes: {e}")
+        return []
+
+async def generate_thumbnail(video_path):
+    """Generate thumbnail from video"""
+    try:
+        # Check if video_path is None or doesn't exist
+        if video_path is None or not os.path.exists(video_path):
+            logger.error(f"Video file does not exist: {video_path}")
+            return None
+            
+        thumb_path = f"{os.path.splitext(video_path)[0]}_thumb.jpg"
+        
+        try:
+            # Run ffprobe in executor
+            probe = await asyncio.get_event_loop().run_in_executor(
+                None,
+                lambda: ffmpeg.probe(video_path)
+            )
+            
+            duration = float(probe['format']['duration'])
+            time = duration * 0.6
+            
+            # Run ffmpeg in executor
+            await asyncio.get_event_loop().run_in_executor(
+                None,
+                lambda: (
+                    ffmpeg
+                    .input(video_path, ss=time)
+                    .output(thumb_path, vframes=1)
+                    .overwrite_output()
+                    .run(quiet=True)
+                )
+            )
+        except Exception as e:
+            logger.error(f"Error generating thumbnail with ffmpeg: {e}")
+            return None
+        
+        return thumb_path if os.path.exists(thumb_path) else None
+    except Exception as e:
+        logger.error(f"Error generating thumbnail: {e}")
+        return None
+
+async def generate_screenshots(video_path, count=10):
+    """Generate multiple screenshots from video"""
+    try:
+        # Check if video_path is None or doesn't exist
+        if video_path is None or not os.path.exists(video_path):
+            logger.error(f"Video file does not exist: {video_path}")
+            return []
+            
+        try:
+            # Run ffprobe in executor
+            probe = await asyncio.get_event_loop().run_in_executor(
+                None,
+                lambda: ffmpeg.probe(video_path)
+            )
+            
+            duration = float(probe['format']['duration'])
+        except Exception as e:
+            logger.error(f"Error probing file with ffmpeg: {e}")
+            return []
+            
+        screenshots = []
+        base_name = os.path.splitext(video_path)[0]
+        
+        for i in range(count):
+            time = duration * (i + 1) / (count + 1)
+            screenshot_path = f"{base_name}_screenshot_{i+1}.jpg"
+            
+            try:
+                # Run ffmpeg in executor
+                await asyncio.get_event_loop().run_in_executor(
+                    None,
+                    lambda: (
+                        ffmpeg
+                        .input(video_path, ss=time)
+                        .output(screenshot_path, vframes=1)
+                        .overwrite_output()
+                        .run(quiet=True)
+                    )
+                )
+                
+                if os.path.exists(screenshot_path):
+                    screenshots.append(screenshot_path)
+            except Exception as e:
+                logger.error(f"Error generating screenshot {i+1}: {e}")
+        
+        return screenshots
+    except Exception as e:
+        logger.error(f"Error generating screenshots: {e}")
+        return []
+
+async def generate_sample_video(video_path, duration=20):
+    """Generate a sample video of specified duration"""
+    try:
+        # Check if video_path is None or doesn't exist
+        if video_path is None or not os.path.exists(video_path):
+            logger.error(f"Video file does not exist: {video_path}")
+            return None
+            
+        try:
+            # Run ffprobe in executor
+            probe = await asyncio.get_event_loop().run_in_executor(
+                None,
+                lambda: ffmpeg.probe(video_path)
+            )
+            
+            video_duration = float(probe['format']['duration'])
+        except Exception as e:
+            logger.error(f"Error probing file with ffmpeg: {e}")
+            return None
+            
+        start_time = video_duration * 0.3
+        
+        if start_time + duration > video_duration:
+            start_time = max(0, video_duration - duration)
+        
+        sample_path = f"{os.path.splitext(video_path)[0]}_sample.mp4"
+        
+        try:
+            # Run ffmpeg in executor
+            await asyncio.get_event_loop().run_in_executor(
+                None,
+                lambda: (
+                    ffmpeg
+                    .input(video_path, ss=start_time, t=duration)
+                    .output(sample_path, c='copy')
+                    .overwrite_output()
+                    .run(quiet=True)
+                )
+            )
+        except Exception as e:
+            logger.error(f"Error generating sample video with ffmpeg: {e}")
+            return None
+        
+        return sample_path if os.path.exists(sample_path) else None
+    except Exception as e:
+        logger.error(f"Error generating sample video: {e}")
+        return None
+
+def cleanup_files(file_paths):
+    """Clean up temporary files"""
+    if file_paths is None:
+        return
+        
+    for file_path in file_paths if isinstance(file_paths, list) else [file_paths]:
+        try:
+            if file_path and os.path.exists(file_path):
+                os.remove(file_path)
+                logger.info(f"Removed file: {file_path}")
+        except Exception as e:
+            logger.error(f"Error removing file {file_path}: {e}")
+
+def format_size(size):
+    """Format size in bytes to human readable format"""
+    if size is None:
+        return "0 B"
+        
+    try:
+        size = float(size)
+    except (TypeError, ValueError):
+        return "0 B"
+        
+    for unit in ['B', 'KB', 'MB', 'GB', 'TB']:
+        if size < 1024.0:
+            return f"{size:.1f} {unit}"
+        size /= 1024.0
