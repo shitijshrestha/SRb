@@ -1,0 +1,25 @@
+# Netscape HTTP Cookie File
+# https://curl.haxx.se/rfc/cookie_spec.html
+# This is a generated file! Do not edit.
+
+.vimeo.com	TRUE	/	TRUE	1802927553	vuid	1819687197.1887302813
+.vimeo.com	TRUE	/	TRUE	1768368941	__cf_bm	KQsfDcLgTzYKPwHW7Qt3ZGpuCfqopZU1EU.Ly9Igo3k-1768367142-1.0.1.1-8pM8pqDKwYcZ4aEbmWaRviUwW8txnPlnSEYCsBnz1cYk0DIkHLzBlQaelk_FJocs
+vimeo.com	FALSE	/	FALSE	1799903541	_abexps	%7B%223227%22%3A%22variant%22%2C%223296%22%3A%22variant%22%2C%223590%22%3A%22variant%22%7D
+.vimeo.com	TRUE	/	TRUE	1802927551	_ga	GA1.2.183933141.1768367149
+.vimeo.com	TRUE	/	TRUE	1768453951	_gid	GA1.2.1829327768.1768367149
+.vimeo.com	TRUE	/	FALSE	1802927552	_ga_126VYLCXDY	GS2.1.s1768367149$o1$g1$t1768367552$j59$l0$h0
+.vimeo.com	TRUE	/	FALSE	1802927151	__ssid	911cbf88-6d71-4e6b-9787-51fdf6f34656
+.vimeo.com	TRUE	/	FALSE	1799903541	COOKIE_ID_PICOX_ID	03defc15-d5ee-4da5-bec3-d05e61c8ab75
+.vimeo.com	TRUE	/	TRUE	1768370790	auth_xsrft	832185243c38c6ea159b538db852860aa2525c57
+.vimeo.com	TRUE	/	TRUE	1802927190	auth_redirect	%2Fsearch%2Fondemand
+.vimeo.com	TRUE	/	TRUE	1802927190	redirect_url_after_social_login	%2F
+.vimeo.com	TRUE	/	TRUE	1802927190	vimeo_gdpr_optin	1
+.vimeo.com	TRUE	/	TRUE	1770959195	vimeo	OHDeSLLtDDeMVHLZXtSXZLPLMNVHLZXtSXZLPeMxHP34Z3NBLctDe4d3eXS%2CaN3dadD%2C3N%2CP4tBaZdcaSMw3h_OI3uHLMIHN4e%2CcSPLNZDX4dZZ3XSPatcBtSSd4a33SBttctcP%2CLLPBL3PSNaatDcPPacSZBda
+.vimeo.com	TRUE	/	TRUE	1802927665	language	en
+.vimeo.com	TRUE	/	TRUE	1776143204	_rdt_uuid	1768367204589.0db1bfb0-a711-4b9f-8867-1f4890c0ca3d
+.vimeo.com	TRUE	/	FALSE	1776143207	_gcl_au	1.1.446489970.1768367207
+.vimeo.com	TRUE	/	TRUE	1799903259	player	""
+.vimeo.com	TRUE	/	TRUE	0	_cfuvid	ccrWMKPcsPyOzR14Hrau3xTCMlQ77qWwi9XLjokPmnU-1768367536818-0.0.1.1-604800000
+.vimeo.com	TRUE	/	TRUE	1768367611	_gat_UA-76641-8	1
+.vimeo.com	TRUE	/	FALSE	1768453953	_uetsid	b2806b60f10611f08fb4bdf04a377475|1tnx42w|2|g2p|0|2205
+.vimeo.com	TRUE	/	FALSE	1802063555	_uetvid	b281a390f10611f0a5ace3b2220bf847|1drg8zc|1768367555292|6|1|bat.bing.com/p/insights/c/y
